@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/voska/toktap/internal/proxy"
 	"github.com/voska/toktap/internal/sse"
 )
@@ -21,6 +22,31 @@ func (m *mockWriteAPI) Flush() {}
 
 func (m *mockWriteAPI) Errors() <-chan error {
 	return make(chan error)
+}
+
+func TestWriteUsageTagKeys(t *testing.T) {
+	mock := &mockWriteAPI{}
+	w := &Writer{api: mock}
+	meta := proxy.Metadata{Provider: "anthropic", Device: "raptor", Harness: "claude-code", AuthType: "oauth"}
+	for _, id := range []string{"", uuid.NewString()} {
+		w.WriteUsage(sse.UsageData{Model: "claude-opus-4-6"}, meta, 0, 100, 200, time.Now(), id)
+	}
+
+	if len(mock.points) != 2 {
+		t.Fatalf("got %d points, want 2", len(mock.points))
+	}
+	for _, line := range mock.points {
+		series, _, _ := strings.Cut(line, " ")
+		_, tags, _ := strings.Cut(series, ",")
+		for tag := range strings.SplitSeq(tags, ",") {
+			key, _, _ := strings.Cut(tag, "=")
+			switch key {
+			case "provider", "model", "device", "harness", "auth_type":
+			default:
+				t.Errorf("unexpected tag %q in %s", key, line)
+			}
+		}
+	}
 }
 
 func TestWriteUsage(t *testing.T) {

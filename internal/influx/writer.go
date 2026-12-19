@@ -1,3 +1,5 @@
+// Package influx limits usage tags to provider, model, device, harness and auth_type.
+// If the value is per-request or unbounded, it's a field, not a tag.
 package influx
 
 import (
